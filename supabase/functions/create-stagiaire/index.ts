@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { requireManager } from '../_shared/require-manager.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,15 +20,18 @@ serve(async (req) => {
   }
 
   try {
-    const { email, password, person_id } = await req.json()
-    if (!email || !password || !person_id) {
-      throw new Error('email, password et person_id requis')
-    }
-
     const supabase = createClient(
       SUPABASE_URL,
       SUPABASE_SERVICE_ROLE_KEY
     )
+
+    const refusal = await requireManager(req, supabase, corsHeaders)
+    if (refusal) return refusal
+
+    const { email, password, person_id } = await req.json()
+    if (!email || !password || !person_id) {
+      throw new Error('email, password et person_id requis')
+    }
 
     // Create auth user
     const { data: authData, error: authErr } = await supabase.auth.admin.createUser({

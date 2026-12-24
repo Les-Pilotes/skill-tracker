@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { requireManager } from '../_shared/require-manager.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,16 +22,19 @@ serve(async (req) => {
   }
 
   try {
+    const supabase = createClient(
+      SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY
+    )
+
+    const refusal = await requireManager(req, supabase, corsHeaders)
+    if (refusal) return refusal
+
     const { evaluation_id, cc, radar_image } = await req.json()
     if (!evaluation_id) throw new Error('evaluation_id requis')
 
     // Validate cc is array of strings if provided
     const ccList: string[] = Array.isArray(cc) ? cc.filter((e: any) => typeof e === 'string' && e.includes('@')) : []
-
-    const supabase = createClient(
-      SUPABASE_URL,
-      SUPABASE_SERVICE_ROLE_KEY
-    )
 
     // Fetch evaluation with person and scores
     const { data: ev, error: evErr } = await supabase
