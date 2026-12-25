@@ -16,22 +16,24 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - The test account and member were deleted. Members, evaluations, scores and skills are back to the export's exact counts.
 - All manager accounts were reviewed and confirmed by the owner. New sign-ups are closed.
 - The database password was reset by the owner.
+- The access fix is merged and published. The pages on the live site were compared with the repo: identical.
 - Review emails: the sending domain is verified (Resend, EU region). A test review reached the manager's inbox in copy, and a second send of the same review was refused.
 
 ### Proven on a local copy only
-- The publishing script refuses forged calls.
+- The new publishing script: changes, deletions, failed copies, GitHub down, and a broken `main`.
 
 ### Not proven
-- Publishing with the new key. The server's log shows automatic publishing worked until 20 April 2026.
+- The new publishing method on the real server (not installed yet).
 
 ### Left for the owner
-1. Finish replacing the publishing key, then check that one automatic publish works.
+1. Install the publishing task on the host, then remove the old webhook and its key file.
 
 ## Decisions
 - Accounts and roles are created only by a manager through the server function, or by an administrator.
 - One Google client for this app only, not shared with another project.
 - The fix goes live before the code is pushed, because the repo is public.
 - Exports stay outside the repo.
+- The host checks GitHub every 5 minutes, instead of GitHub calling the host. Most of GitHub's calls never reached the site, and this way there is no key to protect and nothing public to attack.
 - The three DNS records used for sending (`send`, `rsend`, `resend._domainkey`) must stay in place at o2switch, or review emails stop.
 
 ## Known bugs, for Phase 2
