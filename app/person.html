@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Profil — Pilotes Academy</title>
+  <title>Profil | Pilotes Academy</title>
   <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
@@ -17,7 +17,7 @@
     </div>
     <div class="navbar-nav" id="manager-nav" style="display:none">
       <a href="dashboard.html">Tableau de bord</a>
-      <a href="admin.html">Membres</a>
+      <a href="admin.html">L'équipe</a>
     </div>
     <div class="navbar-right">
       <div class="user-chip" id="nav-user"></div>
@@ -93,7 +93,7 @@ let editingEvalId = null;
 let editingScores = {};
 
 const params = new URLSearchParams(location.search);
-currentPersonId = params.get('id');
+currentPersonId = esc(params.get('id'));
 
 (async () => {
   const auth = await requireAuth();
@@ -118,23 +118,25 @@ async function loadProfile() {
   const content = document.getElementById('main-content');
 
   // Load person
-  const { data: person, error } = await db.from('people').select('*').eq('id', currentPersonId).single();
-  if (error || !person) {
-    content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Membre introuvable</div></div>';
+  const { data: person, error } = await db.from('people').select('*').eq('id', currentPersonId).maybeSingle();
+  if (error && error.code !== '22P02') { showDatabaseDown(); return; }
+  if (!person) {
+    content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Fiche introuvable</div></div>';
     return;
   }
   currentPerson = person;
 
   // Load skills
-  const { data: skills } = await db.from('skills').select('*').eq('person_id', currentPersonId).order('name');
+  const { data: skills, error: skillsError } = await db.from('skills').select('*').eq('person_id', currentPersonId).order('name');
   allSkills = skills || [];
 
   // Load evaluations with scores
-  const { data: evals } = await db
+  const { data: evals, error: evalsError } = await db
     .from('evaluations')
     .select('*, evaluation_scores(*, skills(name))')
     .eq('person_id', currentPersonId)
     .order('created_at', { ascending: true });
+  if (skillsError || evalsError) { showDatabaseDown(); return; }
   allEvals = evals || [];
 
   renderProfile(person);
@@ -155,27 +157,25 @@ function renderProfile(person) {
   const managerActions = isManager ? `
     <div class="profile-actions">
       <button class="btn btn-secondary btn-sm" onclick="openModal('skills-modal');loadSkillsModal()">Compétences</button>
-      <a href="evaluation-new.html?person=${currentPersonId}" class="btn btn-primary btn-sm">+ Nouvelle évaluation</a>
-      ${latestEval ? `<button class="btn btn-secondary btn-sm" onclick="openEmailModal('${latestEval.id}')">Envoyer le bilan</button>` : ''}
+      <a href="evaluation-new.html?person=${currentPersonId}" class="btn btn-primary btn-sm">+ Nouveau bilan</a>
+      ${latestEval && !latestEval.email_sent_at ? `<button class="btn btn-secondary btn-sm" onclick="openEmailModal('${latestEval.id}')">Envoyer le bilan</button>` : ''}
     </div>` : '';
 
   document.getElementById('main-content').innerHTML = `
-    <a class="back-link" href="${currentProfile.role==='manager'?'dashboard.html':'#'}">
-      ${currentProfile.role==='manager'?'← Tableau de bord':''}
-    </a>
+    ${isManager ? '<a class="back-link" href="dashboard.html">← Tableau de bord</a>' : ''}
 
     <div class="profile-header">
-      <div class="avatar avatar-lg" style="background:${person.color}">${initials}</div>
+      <div class="avatar avatar-lg" style="background:${safeColor(person.color)}">${esc(initials)}</div>
       <div class="profile-info">
-        <div class="profile-name">${person.name}</div>
+        <div class="profile-name">${esc(person.name)}</div>
         <div class="profile-meta">
-          ${person.role}
+          ${esc(person.role)}
           ${person.start_date ? ' · Depuis le ' + formatDate(person.start_date) : ''}
-          ${person.email ? ` · ${person.email}` : ''}
+          ${person.email ? ` · ${esc(person.email)}` : ''}
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:12px">
-        <span class="score-badge" style="font-size:14px;padding:6px 16px">${avgScore !== '—' ? avgScore + ' / 5' : 'Aucune évaluation'}</span>
+      <div class="profile-side">
+        <span class="score-badge" style="font-size:14px;padding:6px 16px">${avgScore !== '—' ? avgScore + ' / 5' : 'Pas de bilan'}</span>
         ${managerActions}
       </div>
     </div>
@@ -183,9 +183,9 @@ function renderProfile(person) {
     ${allEvals.length === 0 ? `
       <div class="empty-state">
         <div class="empty-state-icon">📊</div>
-        <div class="empty-state-title">Aucune évaluation</div>
+        <div class="empty-state-title">Pas encore de bilan</div>
         <div class="empty-state-desc">
-          ${isManager ? '<a href="evaluation-new.html?person='+currentPersonId+'" class="btn btn-primary" style="margin-top:16px">Créer la première évaluation</a>' : 'Aucune évaluation disponible pour l\'instant.'}
+          ${isManager ? '<a href="evaluation-new.html?person='+currentPersonId+'" class="btn btn-primary" style="margin-top:16px">Faire le premier bilan</a>' : 'Ton premier bilan s\'affichera ici.'}
         </div>
       </div>` : `
       <div class="charts-grid">
@@ -202,7 +202,7 @@ function renderProfile(person) {
 
       <div class="card" style="margin-bottom:20px">
         <div class="tabs">
-          <button class="tab-btn active" onclick="switchTab('evals')">Évaluations (${allEvals.length})</button>
+          <button class="tab-btn active" onclick="switchTab('evals')">Bilans (${allEvals.length})</button>
         </div>
         <div class="tab-panel active" id="tab-evals">
           <div class="eval-list" id="eval-list"></div>
@@ -212,13 +212,14 @@ function renderProfile(person) {
   `;
 
   if (allEvals.length > 0) {
-    renderRadar(latestEval, prevEval, person.color);
-    renderLineChart(person.color);
+    renderRadar(latestEval, prevEval, safeColor(person.color));
+    renderLineChart(safeColor(person.color));
     renderEvalList();
   }
 }
 
-function renderRadar(current, prev, color) {
+// The chart's settings, used on the page and for the image in the email.
+function radarConfig(current, prev, color) {
   const labels = allSkills.map(s => s.name);
   const currentScores = labels.map(label => {
     const score = current?.evaluation_scores?.find(s => s.skills?.name === label);
@@ -260,7 +261,7 @@ function renderRadar(current, prev, color) {
 
   if (prevScores) {
     datasets.push({
-      label: 'Éval. précédente',
+      label: 'La dernière fois',
       data: prevScores,
       borderColor: hexToRgba(color, 0.3),
       borderWidth: 1.5,
@@ -272,7 +273,7 @@ function renderRadar(current, prev, color) {
   }
 
   datasets.push({
-    label: 'Éval. actuelle',
+    label: 'Maintenant',
     data: currentScores,
     borderColor: color,
     borderWidth: 2,
@@ -283,11 +284,7 @@ function renderRadar(current, prev, color) {
     fill: true
   });
 
-  const ctx = document.getElementById('radar-chart');
-  ctx.setAttribute('role', 'img');
-  ctx.setAttribute('aria-label', `Radar des compétences de ${currentPerson?.name || ''} — ${labels.map((l, i) => l + ' : ' + (currentScores[i] || 0)).join(', ')}`);
-  if (radarChart) radarChart.destroy();
-  radarChart = new Chart(ctx, {
+  return {
     type: 'radar',
     plugins: [valueLabelPlugin],
     data: { labels, datasets },
@@ -299,22 +296,51 @@ function renderRadar(current, prev, color) {
         ticks: { stepSize: 1, color: '#888780', font: { size: 10 }, backdropColor: 'transparent' },
         grid: { color: 'rgba(0,0,0,0.07)' },
         angleLines: { color: 'rgba(0,0,0,0.07)' },
-        pointLabels: { color: '#5F5E5A', font: { size: 11 } }
+        pointLabels: { color: '#5F5E5A', font: { size: 11 }, callback: l => l.length > 24 ? l.slice(0, 23) + '…' : l }
       }}
     }
-  });
+  };
+}
+
+function renderRadar(current, prev, color) {
+  const config = radarConfig(current, prev, color);
+  const { labels, datasets } = config.data;
+  const scores = datasets[datasets.length - 1].data;
+  const ctx = document.getElementById('radar-chart');
+  ctx.setAttribute('role', 'img');
+  ctx.setAttribute('aria-label', `Radar des compétences de ${currentPerson?.name || ''} : ${labels.map((l, i) => l + ' : ' + (scores[i] || 0)).join(', ')}`);
+  if (radarChart) radarChart.destroy();
+  radarChart = new Chart(ctx, config);
 
   // Legend
   const legend = document.getElementById('radar-legend');
   if (legend) {
     legend.innerHTML = `
       <div class="legend-item">
-        <span class="legend-dot" style="background:${color}"></span> Évaluation actuelle
+        <span class="legend-dot" style="background:${color}"></span> Maintenant
       </div>
-      ${prevScores ? `<div class="legend-item"><span class="legend-dot" style="background:${hexToRgba(color, 0.3)}"></span> Évaluation précédente</div>` : ''}
+      ${prev ? `<div class="legend-item"><span class="legend-dot" style="background:${hexToRgba(color, 0.3)}"></span> La dernière fois</div>` : ''}
       <div class="legend-item">
         <span class="legend-dot" style="background:rgba(136,135,128,0.3);border:1.5px dashed rgba(136,135,128,0.6)"></span> Maximum (5)
       </div>`;
+  }
+}
+
+// The radar of that evaluation, always drawn at the same size. Returns base64 PNG, or null.
+function radarImage(evalId) {
+  const i = allEvals.findIndex(e => e.id === evalId);
+  const canvas = document.createElement('canvas');
+  canvas.width = 560; canvas.height = 420;
+  try {
+    const config = radarConfig(allEvals[i], allEvals[i - 1], safeColor(currentPerson.color));
+    Object.assign(config.options, { responsive: false, animation: false, devicePixelRatio: 2 });
+    const chart = new Chart(canvas, config);
+    const image = chart.toBase64Image('image/png').split(',')[1];
+    chart.destroy();
+    return image;
+  } catch (e) {
+    console.error('Radar image:', e);
+    return null;
   }
 }
 
@@ -340,7 +366,7 @@ function renderLineChart(color) {
 
   const ctx = document.getElementById('line-chart');
   ctx.setAttribute('role', 'img');
-  ctx.setAttribute('aria-label', `Évolution des compétences dans le temps — ${skillNames.join(', ')}`);
+  ctx.setAttribute('aria-label', `Évolution des compétences : ${skillNames.join(', ')}`);
   if (lineChart) lineChart.destroy();
   lineChart = new Chart(ctx, {
     type: 'line',
@@ -373,7 +399,7 @@ function renderEvalList() {
 
     const scoresHtml = scores.map(s => `
       <div class="score-row">
-        <span style="color:var(--text-muted)">${s.skills?.name || '—'}</span>
+        <span style="color:var(--text-muted)">${esc(s.skills?.name || '—')}</span>
         <div style="display:flex;align-items:center;gap:8px">
           <div class="score-dots">
             ${[1,2,3,4,5].map(n => `<div class="score-dot ${n<=s.score?'filled':'empty'}"></div>`).join('')}
@@ -381,7 +407,7 @@ function renderEvalList() {
           <span style="font-weight:600;color:var(--accent);min-width:12px">${s.score}</span>
         </div>
       </div>
-      ${s.comment ? `<div style="font-size:11px;color:var(--text-muted);padding-left:4px;margin-bottom:4px;font-style:italic">"${s.comment}"</div>` : ''}
+      ${s.comment ? `<div style="font-size:11px;color:var(--text-muted);padding-left:4px;margin-bottom:4px;font-style:italic">"${esc(s.comment)}"</div>` : ''}
     `).join('');
 
     return `
@@ -392,26 +418,27 @@ function renderEvalList() {
             <span class="eval-avg">Moyenne : <strong>${avg}</strong> / 5</span>
             ${isManager ? `
               <button class="btn btn-secondary btn-sm" onclick="enterEditMode('${ev.id}')">Modifier</button>
-              <button class="btn btn-secondary btn-sm" onclick="openEmailModal('${ev.id}')">Envoyer</button>
+              ${ev.email_sent_at
+                ? `<span class="eval-avg">Envoyé le ${formatDateShort(ev.email_sent_at)}</span>`
+                : `<button class="btn btn-secondary btn-sm" onclick="openEmailModal('${ev.id}')">Envoyer</button>`}
             ` : ''}
           </div>
         </div>
         <div class="eval-scores-grid">${scoresHtml}</div>
-        ${ev.general_comment ? `<div class="eval-comment">💬 ${ev.general_comment}</div>` : ''}
+        ${ev.general_comment ? `<div class="eval-comment">💬 ${esc(ev.general_comment)}</div>` : ''}
       </div>`;
   }).join('');
 }
 
 function renderEvalEditForm(ev, scores) {
   const sorted = [...scores].sort((a, b) => (a.skills?.name || '').localeCompare(b.skills?.name || ''));
-  const escape = (s) => (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
   const rows = sorted.map(s => {
     const data = editingScores[s.skill_id] || { score: s.score, comment: s.comment || '' };
     return `
       <div class="skill-row" style="border-bottom-color:rgba(186,117,23,0.2)">
-        <div class="skill-name">${s.skills?.name || '—'}</div>
-        <div class="score-input-group" role="group" aria-label="Note pour ${escape(s.skills?.name || '')}">
+        <div class="skill-name">${esc(s.skills?.name || '—')}</div>
+        <div class="score-input-group" role="group" aria-label="Note pour ${esc(s.skills?.name)}">
           ${[1,2,3,4,5].map(n => `
             <button class="score-btn ${data.score === n ? 'selected' : ''}"
               data-edit-skill="${s.skill_id}" data-score="${n}"
@@ -421,9 +448,9 @@ function renderEvalEditForm(ev, scores) {
         </div>
         <div class="skill-comment">
           <input type="text" placeholder="Commentaire (optionnel)" maxlength="200"
-            value="${escape(data.comment)}"
+            value="${esc(data.comment)}"
             oninput="setEditComment('${s.skill_id}', this.value)"
-            aria-label="Commentaire pour ${escape(s.skills?.name || '')}">
+            aria-label="Commentaire pour ${esc(s.skills?.name)}">
         </div>
       </div>`;
   }).join('');
@@ -431,7 +458,7 @@ function renderEvalEditForm(ev, scores) {
   return `
     <div class="eval-item" style="border-color:var(--accent);background:var(--accent-light)">
       <div class="eval-item-header">
-        <span class="eval-date">✏️ Modifier l'évaluation du ${formatDate(ev.created_at)}</span>
+        <span class="eval-date">Bilan du ${formatDate(ev.created_at)}</span>
         <div style="display:flex;align-items:center;gap:8px">
           <button class="btn btn-secondary btn-sm" onclick="exitEditMode()">Annuler</button>
           <button class="btn btn-primary btn-sm" id="save-edit-${ev.id}" onclick="saveEvalEdit('${ev.id}')">Enregistrer</button>
@@ -439,9 +466,9 @@ function renderEvalEditForm(ev, scores) {
       </div>
       <div style="margin-top:12px;background:var(--white);border-radius:var(--radius-sm);padding:4px 16px">${rows}</div>
       <div class="form-group" style="margin-top:16px;margin-bottom:0">
-        <label class="form-label" for="edit-gc-${ev.id}">Commentaire général</label>
+        <label class="form-label" for="edit-gc-${ev.id}">En gros</label>
         <textarea class="form-input" id="edit-gc-${ev.id}" rows="3" maxlength="1000"
-          placeholder="Bilan global...">${(ev.general_comment || '').replace(/</g, '&lt;')}</textarea>
+          placeholder="En gros, ce mois-ci ?">${esc(ev.general_comment)}</textarea>
       </div>
     </div>`;
 }
@@ -487,7 +514,7 @@ async function saveEvalEdit(evalId) {
     .update({ general_comment: generalComment })
     .eq('id', evalId);
   if (eErr) {
-    toast('Erreur : ' + eErr.message, 'error');
+    toast('Pas modifié. ' + await errorText(eErr), 'error');
     btn.disabled = false; btn.textContent = 'Enregistrer';
     return;
   }
@@ -500,12 +527,12 @@ async function saveEvalEdit(evalId) {
   const results = await Promise.all(updates);
   const errs = results.filter(r => r.error);
   if (errs.length) {
-    toast(`Erreur sur ${errs.length} note(s) : ${errs[0].error.message}`, 'error');
+    toast(`${errs.length > 1 ? errs.length + ' notes n\'ont' : 'Une note n\'a'} pas été modifiée${errs.length > 1 ? 's' : ''}. ` + await errorText(errs[0].error), 'error');
     btn.disabled = false; btn.textContent = 'Enregistrer';
     return;
   }
 
-  toast('Évaluation modifiée ✓', 'success');
+  toast('C\'est modifié', 'success');
   editingEvalId = null;
   editingScores = {};
   await loadProfile();
@@ -523,8 +550,8 @@ async function loadSkillsModal() {
   const list = document.getElementById('skills-list-modal');
   list.innerHTML = allSkills.map(s => `
     <div class="skill-chip">
-      ${s.name}
-      <button onclick="removeSkill('${s.id}','${s.name}')" title="Supprimer">×</button>
+      ${esc(s.name)}
+      <button onclick="removeSkill('${s.id}')" title="Supprimer" aria-label="Supprimer ${esc(s.name)}">×</button>
     </div>`).join('');
 }
 
@@ -534,21 +561,22 @@ async function addSkill() {
   if (!name) return;
 
   const { data, error } = await db.from('skills').insert({ person_id: currentPersonId, name }).select().single();
-  if (error) { toast('Erreur lors de l\'ajout', 'error'); return; }
+  if (error) { toast('Pas ajoutée. Réessaie.', 'error'); return; }
 
   allSkills.push(data);
   input.value = '';
   loadSkillsModal();
-  toast('Compétence ajoutée');
+  toast('C\'est ajouté');
 }
 
-async function removeSkill(id, name) {
-  if (!confirm(`Supprimer la compétence "${name}" ?\nToutes les notes associées seront perdues.`)) return;
+async function removeSkill(id) {
+  const name = allSkills.find(s => s.id === id)?.name;
+  if (!confirm(`Supprimer la compétence "${name}" ?\nSes notes partent avec.`)) return;
   const { error } = await db.from('skills').delete().eq('id', id);
-  if (error) { toast('Erreur lors de la suppression', 'error'); return; }
+  if (error) { toast('Pas supprimée. Réessaie.', 'error'); return; }
   allSkills = allSkills.filter(s => s.id !== id);
   loadSkillsModal();
-  toast('Compétence supprimée');
+  toast('C\'est supprimé');
 }
 
 // CC management — saved contacts in localStorage
@@ -570,13 +598,13 @@ function renderCcList() {
   const saved = getSavedCcs().filter(e => !ccList.includes(e));
   document.getElementById('cc-list').innerHTML = ccList.map((email, i) => `
     <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 12px;background:var(--accent-light);border:1px solid var(--border);border-radius:20px;font-size:12px;color:var(--accent)">
-      ${email}
+      ${esc(email)}
       ${email !== 'amadou@les-pilotes.fr' ? `<button onclick="removeCc(${i})" style="background:none;border:none;cursor:pointer;color:var(--accent);font-size:14px;padding:0;line-height:1">×</button>` : ''}
     </span>`).join('')
-  + (saved.length ? '<div style="width:100%;font-size:11px;color:var(--text-faint);margin-top:4px">Mémorisés :</div>'
+  + (saved.length ? '<div style="width:100%;font-size:11px;color:var(--text-faint);margin-top:4px">Déjà utilisées :</div>'
     + saved.map(email => `
-    <span onclick="addSavedCc('${email}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:var(--bg);border:1px solid var(--border);border-radius:20px;font-size:12px;color:var(--text-muted);cursor:pointer" title="Ajouter">
-      + ${email}
+    <span onclick="addSavedCc(this.dataset.email)" data-email="${esc(email)}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:var(--bg);border:1px solid var(--border);border-radius:20px;font-size:12px;color:var(--text-muted);cursor:pointer" title="Ajouter">
+      + ${esc(email)}
     </span>`).join('') : '');
 }
 
@@ -616,22 +644,17 @@ async function sendEvalEmail(evalId) {
   btn.disabled = true;
   btn.textContent = 'Envoi...';
 
-  // Capture radar chart as base64 image
-  let radarImage = null;
-  if (radarChart) {
-    try { radarImage = radarChart.toBase64Image('image/png', 1); } catch(e) {}
-  }
-
   try {
     const { data, error } = await db.functions.invoke('send-evaluation', {
-      body: { evaluation_id: evalId, cc: ccList, radar_image: radarImage }
+      body: { evaluation_id: evalId, cc: ccList, radar_image: radarImage(evalId) }
     });
-    if (error) throw new Error(error.message || 'Erreur serveur');
-    if (data?.error) throw new Error(data.error);
-    toast('Bilan envoyé par email ✓', 'success');
+    if (error) throw new Error(await errorText(error));
+    toast('C\'est envoyé', 'success');
     closeModal('email-modal');
+    allEvals.find(e => e.id === evalId).email_sent_at = data.email_sent_at;
+    renderProfile(currentPerson);
   } catch (e) {
-    toast('Erreur lors de l\'envoi : ' + e.message, 'error');
+    toast('Pas envoyé. ' + e.message, 'error');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Envoyer';

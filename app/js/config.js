@@ -2,6 +2,9 @@
 const SUPABASE_URL = 'https://hqitmgdieygglffauycj.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxaXRtZ2RpZXlnZ2xmZmF1eWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNjE0MTYsImV4cCI6MjA5MTczNzQxNn0.R5pdU-MgoovORhQK717e0OMAv4lUSNt5CrPlxejImRI';
 
+// What Google sign-in sent back, read before the library cleans the address.
+const authReturn = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
+
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -18,6 +21,28 @@ const PERSON_COLORS = [
   '#C0392B', '#16758A', '#E07B39', '#5B6BA9',
   '#7B8C3A', '#A03060'
 ];
+
+// Any text typed by someone goes through esc() before it enters a page.
+function esc(text) {
+  return String(text ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function safeColor(color) {
+  return /^#[0-9a-f]{6}$/i.test(color || '') ? color : PERSON_COLORS[0];
+}
+
+const DATABASE_DOWN = 'Le site ne répond pas. Réessaie dans quelques minutes, et si ça continue, préviens l\'admin.';
+
+// A sentence a manager can act on, from any database or server function error.
+async function errorText(error) {
+  if (typeof error?.context?.json === 'function') {
+    try { return (await error.context.json()).error || DATABASE_DOWN; } catch { return DATABASE_DOWN; }
+  }
+  if (!error?.code) return DATABASE_DOWN;
+  if (error.code === '42501') return 'Tu n\'as pas le droit de faire ça.';
+  return error.message;
+}
 
 // Format date to French
 function formatDate(iso) {

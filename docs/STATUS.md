@@ -4,7 +4,7 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 
 **Who it is for:** Les Pilotes managers and the interns, apprentices and civic service volunteers they support, to see progress and talk about it regularly.
 
-## Phase 1: rescue
+## Phase 1: rescue, finished on 25 December 2026
 
 ### Proven on the live site or database
 - Full export, accounts included, kept outside the repo. Restored locally: every table matches the live one.
@@ -18,15 +18,17 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - The database password was reset by the owner.
 - The access fix is merged and published. The pages on the live site were compared with the repo: identical.
 - Review emails: the sending domain is verified (Resend, EU region). A test review reached the manager's inbox in copy, and a second send of the same review was refused.
+- Publishing: the host's scheduled task published by itself. The old script, its webhook and its key are gone, and the old key was refused before removal.
 
 ### Proven on a local copy only
-- The new publishing script: changes, deletions, failed copies, GitHub down, and a broken `main`.
+- How publishing handles failures: failed copies, GitHub down, and a broken `main`.
 
 ### Not proven
-- The new publishing method on the real server (not installed yet).
+- A brand new change going out through the scheduled task (it republished the current version). The first Phase 2 change will show it.
+- The email sent after 3 failed publishes: the host's notification address may not reach anyone.
 
 ### Left for the owner
-1. Install the publishing task on the host, then remove the old webhook and its key file.
+1. Set a real email address for scheduled tasks in cPanel > Cron Jobs.
 
 ## Decisions
 - Accounts and roles are created only by a manager through the server function, or by an administrator.
@@ -36,12 +38,25 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - The host checks GitHub every 5 minutes, instead of GitHub calling the host. Most of GitHub's calls never reached the site, and this way there is no key to protect and nothing public to attack.
 - The three DNS records used for sending (`send`, `rsend`, `resend._domainkey`) must stay in place at o2switch, or review emails stop.
 
-## Known bugs, for Phase 2
-- The login page hides sign-in errors.
-- The colour choice in the member form shows code instead of colours.
-- On a small window, the button that saves a new member is hidden below the form.
-- The radar image is broken in review emails (seen in Gmail), and Gmail cuts the message short.
-- The dashboard shows its empty manager screen for a moment before sending a normal user back. No member data was seen.
-- A member who has an account cannot be deleted from the site: the account must be deleted in Supabase first, and the page does not explain it.
-- The email error shown to managers does not say what is wrong.
-- The account password asked for in the member form is useless: sign-in is Google only.
+- The site publishes the `live` branch. GitHub moves it to a version of `main` only when every test passes.
+- Accounts have no password: people sign in with Google, matched by their email address.
+
+## Phase 2, step 1: solid ground, built on 25 December 2026, not published yet
+
+### Fixed, proven by tests with invented data
+- Sign-in errors are explained. Database down: a clear message, and nobody is signed out.
+- A review email carries its own radar, as an attached image. A failed email says why.
+- A review already sent shows its date instead of a send button.
+- Members: colours, a save button that is always visible, access without a password, a clear message when an account blocks deletion.
+- Manager pages stay hidden until the role is confirmed.
+- Text typed by users is always shown as text, in pages and emails.
+- Every page fits a phone, a tablet and a computer. Phones have the menu again.
+
+### To check once published
+- The radar shows in a real Gmail inbox.
+- A person whose access was created without a password signs in with Google.
+- A failing test really stops a publication.
+- The database stays awake for more than 7 quiet days.
+
+## Known limits
+- Deleting a member who has an account needs an administrator, who deletes the account in Supabase first.

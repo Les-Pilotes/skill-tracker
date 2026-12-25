@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gestion des membres — Pilotes Academy</title>
+  <title>L'équipe | Pilotes Academy</title>
   <link rel="stylesheet" href="css/main.css">
 </head>
-<body>
+<body class="pending">
 <a class="skip-link" href="#main">Aller au contenu</a>
 
 <nav class="navbar" aria-label="Navigation principale">
@@ -14,7 +14,7 @@
     <div class="navbar-brand"><img src="logo.png" alt="Les Pilotes" style="width:28px;height:28px;border-radius:50%;object-fit:cover;"> Pilotes Academy</div>
     <div class="navbar-nav">
       <a href="dashboard.html">Tableau de bord</a>
-      <a href="admin.html" class="active">Membres</a>
+      <a href="admin.html" class="active">L'équipe</a>
     </div>
     <div class="navbar-right">
       <div class="user-chip" id="nav-user"></div>
@@ -26,10 +26,10 @@
 <main id="main" class="page-wrap">
   <div class="page-header">
     <div>
-      <h1 class="page-title">Gestion des membres</h1>
-      <div class="page-subtitle">Ajouter, modifier ou supprimer des membres</div>
+      <h1 class="page-title">L'équipe</h1>
+      <div class="page-subtitle">Qui est là, et qui peut se connecter.</div>
     </div>
-    <button class="btn btn-primary" onclick="openAddModal()">+ Ajouter un membre</button>
+    <button class="btn btn-primary" onclick="openAddModal()">+ Ajouter quelqu'un</button>
   </div>
 
   <div class="card">
@@ -43,7 +43,7 @@
 <div class="modal-overlay" id="person-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-title">Ajouter un membre</div>
+      <div class="modal-title" id="modal-title">Ajouter quelqu'un</div>
       <button class="modal-close" onclick="closeModal()" aria-label="Fermer">×</button>
     </div>
 
@@ -66,28 +66,22 @@
     <div class="form-group">
       <label class="form-label" for="f-email">Email (@les-pilotes.fr)</label>
       <input class="form-input" type="email" id="f-email" placeholder="prenom@les-pilotes.fr" autocomplete="email">
-      <div class="form-hint">Utilisé pour envoyer les bilans d'évaluation</div>
+      <div class="form-hint">Pour recevoir ses bilans</div>
     </div>
 
     <div class="form-group">
       <label class="form-label" id="color-label">Couleur</label>
-      <div class="color-swatches" id="color-swatches" role="group" aria-labelledby="color-label">
-        ${['#BA7517','#3D6ECC','#2D7A4F','#8B3A8B','#C0392B','#16758A','#E07B39','#5B6BA9','#7B8C3A','#A03060'].map(c =>
-          `<div class="swatch ${c==='#BA7517'?'selected':''}" style="background:${c}" data-color="${c}"
-            onclick="selectColor('${c}')" tabindex="0" role="radio" aria-checked="${c==='#BA7517'}"
-            aria-label="Couleur ${c}"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectColor('${c}')}"></div>`
-        ).join('')}
-      </div>
+      <div class="color-swatches" id="color-swatches" role="radiogroup" aria-labelledby="color-label"></div>
     </div>
 
     <div id="account-section">
       <div class="divider"></div>
-      <div class="form-group">
-        <label class="form-label" for="f-password">Mot de passe (compte stagiaire)</label>
-        <input class="form-input" type="password" id="f-password" placeholder="Min. 6 caractères" autocomplete="new-password">
-        <div class="form-hint" id="password-hint">Laissez vide pour ne pas créer de compte de connexion</div>
-      </div>
+      <label class="check-row" for="f-access">
+        <input type="checkbox" id="f-access">
+        <span>Créer un accès au site
+          <span class="form-hint" style="display:block">Connexion avec son compte Google @les-pilotes.fr. À cocher une seule fois.</span>
+        </span>
+      </label>
     </div>
 
     <div class="modal-footer">
@@ -101,7 +95,7 @@
 <div class="modal-overlay" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
   <div class="modal" style="max-width:380px">
     <div class="modal-header">
-      <div class="modal-title" id="delete-modal-title">Supprimer le membre</div>
+      <div class="modal-title" id="delete-modal-title">Supprimer la fiche</div>
       <button class="modal-close" onclick="closeDeleteModal()" aria-label="Fermer">×</button>
     </div>
     <p style="font-size:14px;color:var(--text-muted)" id="delete-modal-body"></p>
@@ -118,7 +112,12 @@
 <script>
 let people = [];
 let editingId = null;
-let selectedColor = '#BA7517';
+let selectedColor = PERSON_COLORS[0];
+
+document.getElementById('color-swatches').innerHTML = PERSON_COLORS.map((c, i) => `
+  <div class="swatch" style="background:${c}" data-color="${c}" tabindex="0" role="radio" aria-checked="false"
+    aria-label="Couleur ${i + 1}" onclick="selectColor('${c}')"
+    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectColor('${c}')}"></div>`).join('');
 
 (async () => {
   const auth = await requireAuth('manager');
@@ -129,6 +128,7 @@ let selectedColor = '#BA7517';
 
 async function loadPeople() {
   const { data, error } = await db.from('people').select('*').order('name');
+  if (error) { showDatabaseDown(); return; }
   people = data || [];
   renderTable();
 }
@@ -138,9 +138,8 @@ function renderTable() {
   if (people.length === 0) {
     wrap.innerHTML = `
       <div class="empty-state">
-        <div class="empty-state-icon">👥</div>
-        <div class="empty-state-title">Aucun membre</div>
-        <div class="empty-state-desc">Ajoutez votre premier membre pour commencer.</div>
+        <div class="empty-state-title">Personne pour l'instant</div>
+        <div class="empty-state-desc">Ajoute quelqu'un pour commencer.</div>
       </div>`;
     return;
   }
@@ -149,7 +148,7 @@ function renderTable() {
     <div class="table-responsive"><table class="data-table">
       <thead>
         <tr>
-          <th>Membre</th>
+          <th>Nom</th>
           <th>Rôle</th>
           <th>Début</th>
           <th>Email</th>
@@ -161,18 +160,18 @@ function renderTable() {
           <tr>
             <td>
               <div style="display:flex;align-items:center;gap:10px">
-                <div class="avatar" style="background:${p.color};width:32px;height:32px;font-size:11px">${getInitials(p.name)}</div>
-                <strong>${p.name}</strong>
+                <div class="avatar" style="background:${safeColor(p.color)};width:32px;height:32px;font-size:11px">${esc(getInitials(p.name))}</div>
+                <strong>${esc(p.name)}</strong>
               </div>
             </td>
-            <td>${p.role}</td>
+            <td>${esc(p.role)}</td>
             <td>${p.start_date ? formatDateShort(p.start_date) : '—'}</td>
-            <td>${p.email || '—'}</td>
+            <td>${esc(p.email || '—')}</td>
             <td style="text-align:right">
               <div style="display:flex;gap:6px;justify-content:flex-end">
                 <a href="person.html?id=${p.id}" class="btn btn-ghost btn-sm">Voir</a>
                 <button class="btn btn-secondary btn-sm" onclick="openEditModal('${p.id}')">Modifier</button>
-                <button class="btn btn-danger btn-sm" onclick="confirmDelete('${p.id}','${p.name}')">Supprimer</button>
+                <button class="btn btn-danger btn-sm" onclick="confirmDelete('${p.id}')">Supprimer</button>
               </div>
             </td>
           </tr>`).join('')}
@@ -182,10 +181,8 @@ function renderTable() {
 
 function openAddModal() {
   editingId = null;
-  document.getElementById('modal-title').textContent = 'Ajouter un membre';
+  document.getElementById('modal-title').textContent = 'Ajouter quelqu\'un';
   document.getElementById('modal-save-btn').textContent = 'Ajouter';
-  document.getElementById('account-section').style.display = '';
-  document.getElementById('password-hint').textContent = 'Laissez vide pour ne pas créer de compte de connexion';
   clearForm();
   const el = document.getElementById('person-modal');
   el.classList.add('show');
@@ -197,27 +194,27 @@ function openEditModal(id) {
   const p = people.find(x => x.id === id);
   if (!p) return;
 
-  document.getElementById('modal-title').textContent = 'Modifier le membre';
+  document.getElementById('modal-title').textContent = 'Modifier la fiche';
   document.getElementById('modal-save-btn').textContent = 'Enregistrer';
   document.getElementById('f-name').value = p.name;
   document.getElementById('f-role').value = p.role;
   document.getElementById('f-start').value = p.start_date || '';
   document.getElementById('f-email').value = p.email || '';
-  document.getElementById('f-password').value = '';
-  document.getElementById('password-hint').textContent = 'Laissez vide pour ne pas changer le mot de passe';
+  document.getElementById('f-access').checked = false;
 
-  selectColor(p.color);
+  selectColor(safeColor(p.color));
   const el = document.getElementById('person-modal');
   el.classList.add('show');
   trapFocus(el);
 }
 
 function clearForm() {
-  ['f-name','f-role','f-start','f-email','f-password'].forEach(id => {
+  ['f-name','f-role','f-start','f-email'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  selectColor('#BA7517');
+  document.getElementById('f-access').checked = false;
+  selectColor(PERSON_COLORS[0]);
 }
 
 function selectColor(c) {
@@ -246,9 +243,14 @@ async function savePerson() {
   const role  = document.getElementById('f-role').value.trim();
   const start = document.getElementById('f-start').value || null;
   const email = document.getElementById('f-email').value.trim() || null;
-  const password = document.getElementById('f-password').value;
+  const wantsAccess = document.getElementById('f-access').checked;
 
-  if (!name || !role) { toast('Nom et rôle requis', 'error'); return; }
+  if (!name || !role) { toast('Il manque le nom ou le rôle', 'error'); return; }
+  if (wantsAccess && !/^[^@\s]+@les-pilotes\.fr$/i.test(email || '')) {
+    toast('Il faut une adresse @les-pilotes.fr pour créer l\'accès', 'error');
+    document.getElementById('f-email').focus();
+    return;
+  }
 
   const btn = document.getElementById('modal-save-btn');
   btn.disabled = true;
@@ -260,44 +262,39 @@ async function savePerson() {
     initials: getInitials(name)
   };
 
-  if (editingId) {
-    // Update existing
-    const { error } = await db.from('people').update(personData).eq('id', editingId);
-    if (error) { toast('Erreur : ' + error.message, 'error'); btn.disabled=false; btn.textContent='Enregistrer'; return; }
-    toast('Membre mis à jour ✓', 'success');
-  } else {
-    // Create new person
-    const { data: newPerson, error } = await db.from('people').insert(personData).select().single();
-    if (error) { toast('Erreur : ' + error.message, 'error'); btn.disabled=false; btn.textContent='Ajouter'; return; }
+  const label = editingId ? 'Enregistrer' : 'Ajouter';
+  const wasNew = !editingId;
+  const { data: saved, error } = wasNew
+    ? await db.from('people').insert(personData).select().single()
+    : await db.from('people').update(personData).eq('id', editingId).select().single();
+  btn.disabled = false;
+  btn.textContent = label;
+  if (error) { toast('Pas enregistré. ' + await errorText(error), 'error'); return; }
 
-    // Seed default skills
-    const skillRows = DEFAULT_SKILLS.map(n => ({ person_id: newPerson.id, name: n }));
-    await db.from('skills').insert(skillRows);
-
-    // Create auth account if password provided
-    if (password && email) {
-      try {
-        const resp = await db.functions.invoke('create-stagiaire', {
-          body: { email, password, person_id: newPerson.id }
-        });
-        if (resp.error) toast('Membre créé mais compte login non créé : ' + resp.error.message, 'error');
-        else toast('Membre et compte créés ✓', 'success');
-      } catch(e) {
-        toast('Membre créé. Compte login : ' + e.message, 'error');
-      }
-    } else {
-      toast('Membre ajouté ✓', 'success');
-    }
+  const problems = [];
+  if (wasNew) {
+    const { error: skillsError } = await db.from('skills')
+      .insert(DEFAULT_SKILLS.map(n => ({ person_id: saved.id, name: n })));
+    if (skillsError) problems.push('Les compétences n\'ont pas suivi. ' + await errorText(skillsError));
   }
+  if (wantsAccess) {
+    const { error: accessError } = await db.functions.invoke('create-stagiaire', {
+      body: { email, person_id: saved.id }
+    });
+    if (accessError) problems.push('Mais pas d\'accès créé. ' + await errorText(accessError));
+  }
+
+  if (problems.length) toast('Fiche enregistrée. ' + problems.join(' '), 'error');
+  else toast((wasNew ? 'C\'est ajouté' : 'C\'est modifié') + (wantsAccess ? ', accès compris' : ''), 'success');
 
   closeModal();
   await loadPeople();
-  btn.disabled = false;
 }
 
-function confirmDelete(id, name) {
+function confirmDelete(id) {
+  const name = people.find(p => p.id === id)?.name;
   document.getElementById('delete-modal-body').textContent =
-    `Supprimer "${name}" ? Toutes ses évaluations et compétences seront supprimées définitivement.`;
+    `Supprimer "${name}" ? Ses bilans et ses compétences partent avec, sans retour possible.`;
   document.getElementById('delete-confirm-btn').onclick = () => deletePerson(id);
   const el = document.getElementById('delete-modal');
   el.classList.add('show');
@@ -308,9 +305,15 @@ async function deletePerson(id) {
   const btn = document.getElementById('delete-confirm-btn');
   btn.disabled = true;
   const { error } = await db.from('people').delete().eq('id', id);
-  if (error) { toast('Erreur : ' + error.message, 'error'); btn.disabled=false; return; }
+  btn.disabled = false;
+  if (error) {
+    toast(error.code === '23503'
+      ? 'Cette personne a un accès au site. Il faut d\'abord supprimer son compte dans Supabase.'
+      : 'Pas supprimé. ' + await errorText(error), 'error');
+    return;
+  }
   closeDeleteModal();
-  toast('Membre supprimé');
+  toast('C\'est supprimé');
   await loadPeople();
 }
 
