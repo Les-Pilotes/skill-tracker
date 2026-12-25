@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves an export is complete: restores it locally and compares every table's
 # row count and checksum with what the live database reported. Never goes online.
-# Then rehearses migration 003 and the access checks on that copy.
+# Then rehearses the database changes still to come, and the access checks, on that copy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
@@ -35,11 +35,14 @@ echo; echo "EXPORT COMPLETE AND READABLE. Rows per table:"
 awk '$2 > 0 { printf "  %-32s %s\n", $1, $2 }' "$OUT/live-fingerprint.txt"
 echo "  files in Supabase storage:       $(cat "$OUT/storage-files-count.txt" 2>/dev/null || echo unknown)  (not included in this export)"
 local_psql -q -f scripts/accounts.sql > "$OUT/accounts.txt"
-echo; echo "Rehearsal of the access fix on this copy:"
-if local_psql -q -v ON_ERROR_STOP=1 -f supabase/migrations/003_lock_roles.sql >"$OUT/rehearsal.txt" 2>&1 && local_psql -f tests/access.sql >>"$OUT/rehearsal.txt" 2>&1; then
-  echo "  every access check passes"
-else
+echo; echo "Rehearsal of the database changes on this copy:"
+CHANGES=(-f supabase/migrations/003_lock_roles.sql)       # safe to run twice
+[ "$(local_psql -At -c "SELECT to_regclass('public.missions') IS NULL")" = t ] && CHANGES+=(-f supabase/migrations/004_missions.sql)
+if ! local_psql -q -v ON_ERROR_STOP=1 "${CHANGES[@]}" -f tests/access.sql >"$OUT/rehearsal.txt" 2>&1; then
   echo "  NOT passing, see $OUT/rehearsal.txt"
+  echo "  The export itself is complete. Do not change the live database."
+  exit 1
 fi
+echo "  every access check passes"
 echo; echo "Saved in $OUT"
 echo "It holds personal data: never copy it into the repo."
