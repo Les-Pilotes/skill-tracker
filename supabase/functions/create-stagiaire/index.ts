@@ -28,18 +28,26 @@ serve(async (req) => {
     const refusal = await requireManager(req, supabase, corsHeaders)
     if (refusal) return refusal
 
-    const { email, password, person_id } = await req.json()
-    if (!email || !password || !person_id) {
-      throw new Error('email, password et person_id requis')
-    }
+    const { email, person_id } = await req.json()
+    if (!email || !person_id) throw new Error('email et person_id requis')
 
-    // Create auth user
+    const conflict = (error: string) => new Response(JSON.stringify({ error }), {
+      status: 409,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
+
+    const { data: existing, error: existingErr } = await supabase
+      .from('profiles').select('id').eq('person_id', person_id)
+    if (existingErr) throw existingErr
+    if (existing.length) return conflict('Cette personne a déjà un accès.')
+
+    // No password: people sign in with Google, matched by their email address.
     const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
       email,
-      password,
       email_confirm: true
     })
 
+    if (authErr?.code === 'email_exists') return conflict('Cette adresse a déjà un accès.')
     if (authErr) throw authErr
 
     const userId = authData.user.id

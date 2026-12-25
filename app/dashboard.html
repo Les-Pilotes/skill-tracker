@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tableau de bord — Pilotes Academy</title>
+  <title>Tableau de bord | Pilotes Academy</title>
   <link rel="stylesheet" href="css/main.css">
 </head>
-<body>
+<body class="pending">
 <a class="skip-link" href="#main">Aller au contenu</a>
 
 <nav class="navbar" aria-label="Navigation principale">
@@ -17,7 +17,7 @@
     </div>
     <div class="navbar-nav">
       <a href="dashboard.html" class="active">Tableau de bord</a>
-      <a href="admin.html">Membres</a>
+      <a href="admin.html">L'équipe</a>
     </div>
     <div class="navbar-right">
       <div class="user-chip" id="nav-user"></div>
@@ -30,18 +30,18 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Tableau de bord</h1>
-      <div class="page-subtitle">Suivi des compétences — Vue globale</div>
+      <div class="page-subtitle">Qui en est où</div>
     </div>
-    <a href="admin.html" class="btn btn-primary">+ Ajouter un membre</a>
+    <a href="admin.html" class="btn btn-primary">+ Ajouter quelqu'un</a>
   </div>
 
   <div class="toolbar" style="margin-bottom:8px">
-    <input type="search" id="search-input" class="search-input" placeholder="Rechercher un membre..." aria-label="Rechercher un membre">
+    <input type="search" id="search-input" class="search-input" placeholder="Chercher quelqu'un" aria-label="Chercher quelqu'un">
     <select id="sort-select" class="form-input" style="width:auto;font-size:13px;padding:7px 10px" aria-label="Trier par">
       <option value="name">Trier : Nom</option>
       <option value="score-desc">Trier : Meilleur score</option>
       <option value="score-asc">Trier : Score le plus faible</option>
-      <option value="date-desc">Trier : Éval. récente</option>
+      <option value="date-desc">Trier : Dernier bilan</option>
     </select>
   </div>
 
@@ -77,17 +77,16 @@ async function loadDashboard() {
     .order('name');
 
   if (error || !people) {
-    grid.innerHTML = '<div class="empty-state"><div class="empty-state-title">Erreur de chargement</div></div>';
+    showDatabaseDown();
     return;
   }
 
   if (people.length === 0) {
     grid.innerHTML = `
       <div class="empty-state" style="grid-column:1/-1">
-        <div class="empty-state-icon">👥</div>
-        <div class="empty-state-title">Aucun membre pour l'instant</div>
-        <div class="empty-state-desc">Ajoutez un premier membre pour commencer le suivi.</div>
-        <a href="admin.html" class="btn btn-primary" style="margin-top:16px">+ Ajouter un membre</a>
+        <div class="empty-state-title">Personne pour l'instant</div>
+        <div class="empty-state-desc">Ajoute quelqu'un pour commencer.</div>
+        <a href="admin.html" class="btn btn-primary" style="margin-top:16px">+ Ajouter quelqu'un</a>
       </div>`;
     return;
   }
@@ -95,19 +94,22 @@ async function loadDashboard() {
   allPeople = people;
   const personIds = people.map(p => p.id);
 
-  const { data: evals } = await db
+  const { data: evals, error: evalsError } = await db
     .from('evaluations')
     .select('id, person_id, created_at')
     .in('person_id', personIds)
     .order('created_at', { ascending: false });
 
+  if (evalsError) { showDatabaseDown(); return; }
+
   const evalIds = (evals || []).map(e => e.id);
   scoresMap = {};
   if (evalIds.length > 0) {
-    const { data: scores } = await db
+    const { data: scores, error: scoresError } = await db
       .from('evaluation_scores')
       .select('evaluation_id, score')
       .in('evaluation_id', evalIds);
+    if (scoresError) { showDatabaseDown(); return; }
     (scores || []).forEach(s => {
       if (!scoresMap[s.evaluation_id]) scoresMap[s.evaluation_id] = [];
       scoresMap[s.evaluation_id].push(s.score);
@@ -152,9 +154,8 @@ function renderGrid() {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="empty-state" style="grid-column:1/-1">
-        <div class="empty-state-icon">🔍</div>
-        <div class="empty-state-title">Aucun résultat</div>
-        <div class="empty-state-desc">Aucun membre ne correspond à votre recherche.</div>
+        <div class="empty-state-title">Personne à ce nom</div>
+        <div class="empty-state-desc">Essaie avec le prénom seulement.</div>
       </div>`;
     return;
   }
@@ -165,21 +166,21 @@ function renderGrid() {
     const avgDisplay = avg !== null ? avg.toFixed(1) : null;
     const scoreHtml = avgDisplay
       ? `<span class="score-badge">${avgDisplay} / 5</span>`
-      : `<span class="score-badge no-score">Aucune éval.</span>`;
+      : `<span class="score-badge no-score">Pas de bilan</span>`;
     const lastEvalDate = latestEval
-      ? `Dernière éval : ${formatDateShort(latestEval.created_at)}`
-      : 'Pas encore évalué';
+      ? `Dernier bilan : ${formatDateShort(latestEval.created_at)}`
+      : 'Le premier est à faire';
 
     return `
       <div class="person-card" tabindex="0" role="link"
         onclick="window.location.href='person.html?id=${person.id}'"
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href='person.html?id=${person.id}'}"
-        aria-label="${person.name}, ${person.role}${avgDisplay ? ', score ' + avgDisplay + ' sur 5' : ''}">
+        aria-label="${esc(person.name)}, ${esc(person.role)}${avgDisplay ? ', score ' + avgDisplay + ' sur 5' : ''}">
         <div class="person-card-header">
-          <div class="avatar" style="background:${person.color}" aria-hidden="true">${getInitials(person.name)}</div>
+          <div class="avatar" style="background:${safeColor(person.color)}" aria-hidden="true">${esc(getInitials(person.name))}</div>
           <div>
-            <div class="person-name">${person.name}</div>
-            <div class="person-role">${person.role}</div>
+            <div class="person-name">${esc(person.name)}</div>
+            <div class="person-role">${esc(person.role)}</div>
           </div>
           ${scoreHtml}
         </div>

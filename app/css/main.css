@@ -349,7 +349,7 @@ input, textarea, select { font-family: inherit; font-size: 14px; }
   gap: 6px;
   font-size: 13px;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-top: 16px;
 }
 .back-link:hover { color: var(--text); }
 
@@ -362,12 +362,18 @@ input, textarea, select { font-family: inherit; font-size: 14px; }
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  margin-bottom: 20px;
+  margin: 16px 0 20px;
 }
 
 .profile-info { flex: 1; }
 .profile-name { font-size: 20px; font-weight: 600; }
 .profile-meta { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+.profile-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 
 .profile-actions {
   display: flex;
@@ -789,10 +795,25 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 20px;
-  padding-top: 16px;
+  margin: 20px -28px -28px;
+  padding: 16px 28px;
   border-top: 1px solid var(--border);
+  /* Always visible, even when the form is taller than the window. */
+  position: sticky;
+  bottom: -28px;
+  background: var(--white);
 }
+
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.check-row input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
+.check-row .form-hint { font-weight: 400; }
 
 /* ─── Toast ─── */
 .toast-container {
@@ -811,6 +832,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   padding: 10px 16px;
   border-radius: var(--radius-sm);
   font-size: 13px;
+  max-width: min(420px, calc(100vw - 48px));
   animation: slideIn 0.2s ease;
 }
 
@@ -930,6 +952,23 @@ textarea.form-input { resize: vertical; min-height: 80px; }
 .field-error.show { display: block; }
 .skill-row.has-error { background: var(--danger-light); border-radius: var(--radius-sm); padding: 8px; }
 
+/* ─── Manager pages stay hidden until the role is confirmed ─── */
+body.pending > * { visibility: hidden; }
+body.pending::before {
+  content: 'Chargement...';
+  position: fixed;
+  top: 40%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* ─── Long words never push a page wider than the screen ─── */
+.person-name, .person-role, .profile-name, .profile-meta, .page-subtitle, .skill-name,
+.score-row, .eval-comment, .skill-chip, .back-link, .toast, .modal p { overflow-wrap: anywhere; }
+.person-card, .person-card-header > div, .profile-info { min-width: 0; }
+
 /* ─── Responsive ─── */
 @media (max-width: 768px) {
   .page-wrap { padding: 0 16px; }
@@ -941,20 +980,32 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   .skill-row { grid-template-columns: 1fr; gap: 8px; }
   .skill-row .skill-comment { padding-top: 0; }
   .profile-header { flex-wrap: wrap; }
-  .profile-actions { width: 100%; }
+  .profile-side { width: 100%; flex-wrap: wrap; }
+  .profile-actions { flex-wrap: wrap; }
+  .eval-item-header { flex-wrap: wrap; gap: 8px; }
   .page-header { flex-direction: column; align-items: flex-start; gap: 12px; }
   .page-header > .btn, .page-header > a.btn { align-self: flex-start; }
   .toolbar { flex-wrap: wrap; }
+  /* Members: one block each, so the buttons are always on screen. */
+  .data-table thead, .data-table td:nth-child(3), .data-table td:nth-child(4) { display: none; }
+  .data-table, .data-table tbody, .data-table tr, .data-table td { display: block; }
+  .data-table tr { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .data-table tr:last-child { border-bottom: none; }
+  .data-table td { padding: 4px 0; border: none; overflow-wrap: anywhere; }
   .search-input { width: 100%; }
   .search-input:focus { width: 100%; }
 }
 
 @media (max-width: 480px) {
-  .people-grid { grid-template-columns: 1fr; }
+  .people-grid { grid-template-columns: minmax(0, 1fr); }
   .eval-scores-grid { grid-template-columns: 1fr; }
   .score-input-group { gap: 4px; }
   .score-btn { width: 32px; height: 32px; font-size: 13px; }
-  .navbar-nav { display: none; }
+  .navbar { height: auto; padding: 8px 0; }
+  .navbar-inner { flex-wrap: wrap; row-gap: 6px; }
+  .navbar-nav { order: 3; width: 100%; margin-left: 0; }
+  .user-email { display: none; }
+  .user-chip { padding: 0; border: none; }
   .data-table { font-size: 13px; }
-  .data-table td, .data-table th { padding: 8px 10px; }
+  .card, .profile-header { padding: 16px; }
 }

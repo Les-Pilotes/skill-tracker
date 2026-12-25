@@ -18,6 +18,7 @@ const fake = Deno.serve({ port: 0, onListen() {} }, async (req) => {
     return id ? json({ id, aud: 'authenticated', email: 'x@example.invalid' }) : json({ msg: 'invalid JWT' }, 401)
   }
   if (url.pathname === '/rest/v1/profiles' && req.method === 'GET') {
+    if (url.searchParams.get('person_id') === `eq.${STRANGER}`) return json([{ id: USER }])
     const role = roles[(url.searchParams.get('id') ?? '').replace('eq.', '')]
     return json(role ? [{ role }] : [])
   }
@@ -60,7 +61,7 @@ async function call(port: number, token: string | null, body: unknown) {
 
 // std@0.168 serve() always listens on 8000, so the functions run one at a time.
 for (const [name, body, managerReaches] of [
-  ['create-stagiaire', { email: 'new@example.invalid', password: 'invented-1', person_id: USER }, 'POST /auth/v1/admin/users'],
+  ['create-stagiaire', { email: 'new@example.invalid', person_id: USER }, 'POST /auth/v1/admin/users'],
   ['send-evaluation', { evaluation_id: USER }, 'GET /rest/v1/evaluations'],
 ] as const) {
   Deno.test({ name, sanitizeOps: false, sanitizeResources: false, fn: async (t) => {
@@ -78,6 +79,11 @@ for (const [name, body, managerReaches] of [
         await call(8000, 'manager-token', body)
         assertEquals(privileged[0], managerReaches)
       })
+      if (name === 'create-stagiaire') {
+        await t.step('a member who already has access does not get a second account', async () => {
+          assertEquals([await call(8000, 'manager-token', { ...body, person_id: STRANGER }), privileged], [409, []])
+        })
+      }
     } finally { child.kill(); await child.status }
   } })
 }

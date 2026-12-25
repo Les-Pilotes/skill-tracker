@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nouvelle évaluation — Pilotes Academy</title>
+  <title>Nouveau bilan | Pilotes Academy</title>
   <link rel="stylesheet" href="css/main.css">
 </head>
-<body>
+<body class="pending">
 <a class="skip-link" href="#main">Aller au contenu</a>
 
 <nav class="navbar" aria-label="Navigation principale">
@@ -14,7 +14,7 @@
     <div class="navbar-brand"><img src="logo.png" alt="Les Pilotes" style="width:28px;height:28px;border-radius:50%;object-fit:cover;"> Pilotes Academy</div>
     <div class="navbar-nav">
       <a href="dashboard.html">Tableau de bord</a>
-      <a href="admin.html">Membres</a>
+      <a href="admin.html">L'équipe</a>
     </div>
     <div class="navbar-right">
       <div class="user-chip" id="nav-user"></div>
@@ -34,7 +34,7 @@
 <script src="js/auth.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
-const personId = params.get('person');
+const personId = esc(params.get('person'));
 let person = null;
 let skills = [];
 const scores = {};
@@ -62,11 +62,13 @@ window.addEventListener('beforeunload', (e) => {
 })();
 
 async function load() {
-  const { data: p } = await db.from('people').select('*').eq('id', personId).single();
+  const { data: p, error } = await db.from('people').select('*').eq('id', personId).maybeSingle();
+  if (error && error.code !== '22P02') { showDatabaseDown(); return; }
   if (!p) { window.location.href = 'dashboard.html'; return; }
   person = p;
 
-  const { data: s } = await db.from('skills').select('*').eq('person_id', personId).order('name');
+  const { data: s, error: skillsError } = await db.from('skills').select('*').eq('person_id', personId).order('name');
+  if (skillsError) { showDatabaseDown(); return; }
   skills = s || [];
 
   render();
@@ -78,35 +80,35 @@ function render() {
 
   content.innerHTML = `
     <div style="padding-top:24px">
-      <a class="back-link" href="person.html?id=${personId}">← ${person.name}</a>
+      <a class="back-link" href="person.html?id=${personId}">← ${esc(person.name)}</a>
 
       <div class="page-header">
         <div>
-          <div class="page-title">Nouvelle évaluation</div>
+          <div class="page-title">Nouveau bilan</div>
           <div class="page-subtitle">
-            <span class="avatar" style="background:${person.color};width:20px;height:20px;font-size:9px;display:inline-flex;vertical-align:middle">${initials}</span>
-            ${person.name} · ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            <span class="avatar" style="background:${safeColor(person.color)};width:20px;height:20px;font-size:9px;display:inline-flex;vertical-align:middle">${esc(initials)}</span>
+            ${esc(person.name)} · ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
           </div>
         </div>
         <div style="display:flex;gap:8px">
           <a href="person.html?id=${personId}" class="btn btn-secondary">Annuler</a>
-          <button class="btn btn-primary" id="save-btn" onclick="saveEvaluation()">Enregistrer l'évaluation</button>
+          <button class="btn btn-primary" id="save-btn" onclick="saveEvaluation()">Enregistrer</button>
         </div>
       </div>
 
       ${skills.length === 0 ? `
         <div class="empty-state">
-          <div class="empty-state-title">Aucune compétence définie</div>
-          <div class="empty-state-desc">Ajoutez d'abord des compétences depuis le profil de ${person.name}.</div>
+          <div class="empty-state-title">Pas encore de compétences</div>
+          <div class="empty-state-desc">Ajoutes-en depuis le profil de ${esc(person.name)}.</div>
           <a href="person.html?id=${personId}" class="btn btn-primary" style="margin-top:16px">Gérer les compétences</a>
         </div>` : `
       <div class="card eval-form">
         <div class="section-title" style="margin-bottom:16px">Compétences</div>
         <div id="skills-form">
           ${skills.map(s => `
-            <div class="skill-row" id="row-${s.id}" tabindex="0" aria-label="${s.name}">
-              <div class="skill-name">${s.name}</div>
-              <div class="score-input-group" role="group" aria-label="Note pour ${s.name}">
+            <div class="skill-row" id="row-${s.id}" tabindex="0" aria-label="${esc(s.name)}">
+              <div class="skill-name">${esc(s.name)}</div>
+              <div class="score-input-group" role="group" aria-label="Note pour ${esc(s.name)}">
                 ${[1,2,3,4,5].map(n => `
                   <button class="score-btn" data-skill="${s.id}" data-score="${n}"
                     onclick="setScore('${s.id}',${n})"
@@ -115,7 +117,7 @@ function render() {
                 `).join('')}
               </div>
               <div class="skill-comment">
-                <label for="comment-${s.id}" class="sr-only">Commentaire pour ${s.name}</label>
+                <label for="comment-${s.id}" class="sr-only">Commentaire pour ${esc(s.name)}</label>
                 <input type="text" id="comment-${s.id}" placeholder="Commentaire (optionnel)" maxlength="200"
                   oninput="setComment('${s.id}', this.value)">
               </div>
@@ -125,8 +127,8 @@ function render() {
         <div class="divider"></div>
 
         <div class="form-group">
-          <label class="form-label">Commentaire général (optionnel)</label>
-          <textarea class="form-input" id="general-comment" placeholder="Bilan global de cette évaluation..." rows="3"></textarea>
+          <label class="form-label">En gros (optionnel)</label>
+          <textarea class="form-input" id="general-comment" placeholder="En gros, ce mois-ci ?" rows="3"></textarea>
         </div>
       </div>`}
     </div>`;
@@ -177,7 +179,7 @@ document.addEventListener('keydown', (e) => {
 async function saveEvaluation() {
   const missing = skills.filter(s => !scores[s.id]?.score);
   if (missing.length > 0) {
-    toast(`Notez toutes les compétences (${missing.length} manquante${missing.length>1?'s':''})`, 'error');
+    toast(`Il manque ${missing.length} note${missing.length>1?'s':''}`, 'error');
     missing.forEach(s => {
       const row = document.getElementById(`row-${s.id}`);
       if (row) {
@@ -187,7 +189,7 @@ async function saveEvaluation() {
           errEl = document.createElement('p');
           errEl.className = 'field-error';
           errEl.setAttribute('role', 'alert');
-          errEl.textContent = 'Note requise';
+          errEl.textContent = 'Il manque la note';
           row.appendChild(errEl);
         }
         errEl.classList.add('show');
@@ -213,9 +215,9 @@ async function saveEvaluation() {
   }).select().single();
 
   if (evErr) {
-    toast('Erreur lors de la création de l\'évaluation', 'error');
+    toast('Le bilan n\'est pas enregistré. Réessaie.', 'error');
     btn.disabled = false;
-    btn.textContent = 'Enregistrer l\'évaluation';
+    btn.textContent = 'Enregistrer';
     isSaving = false;
     return;
   }
@@ -230,14 +232,14 @@ async function saveEvaluation() {
 
   const { error: scErr } = await db.from('evaluation_scores').insert(scoreRows);
   if (scErr) {
-    toast('Erreur lors de l\'enregistrement des notes', 'error');
+    toast('Les notes ne sont pas enregistrées. Réessaie.', 'error');
     btn.disabled = false;
-    btn.textContent = 'Enregistrer l\'évaluation';
+    btn.textContent = 'Enregistrer';
     isSaving = false;
     return;
   }
 
-  toast('Évaluation enregistrée ✓', 'success');
+  toast('C\'est enregistré', 'success');
   setTimeout(() => { window.location.href = `person.html?id=${personId}`; }, 800);
 }
 </script>

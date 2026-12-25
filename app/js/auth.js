@@ -3,7 +3,8 @@
 async function signInWithGoogle() {
   const btn = document.getElementById('google-btn');
   const errEl = document.getElementById('error-msg');
-  if (btn) { btn.disabled = true; btn.textContent = 'Connexion en cours…'; }
+  const label = btn?.innerHTML;
+  if (btn) { btn.disabled = true; btn.textContent = 'Connexion…'; }
   if (errEl) errEl.classList.remove('show');
 
   const { error } = await db.auth.signInWithOAuth({
@@ -15,29 +16,62 @@ async function signInWithGoogle() {
   });
 
   if (error) {
-    if (errEl) { errEl.textContent = 'Erreur Google : ' + error.message; errEl.classList.add('show'); }
-    if (btn) { btn.disabled = false; btn.innerHTML = btn.innerHTML.replace('Connexion en cours…', 'Se connecter avec Google'); }
+    if (errEl) { errEl.textContent = 'Google répond : ' + error.message; errEl.classList.add('show'); }
+    if (btn) { btn.disabled = false; btn.innerHTML = label; }
   }
   // Si pas d'erreur, le navigateur redirige vers Google — pas de return ici
 }
 
+const NO_ACCESS = 'Tu n\'as pas encore d\'accès. Demande à ton manager.';
+const LOGIN_ERRORS = {
+  signup_disabled: NO_ACCESS,
+  no_profile: NO_ACCESS,
+  no_person: 'Ton compte n\'est relié à aucune fiche. Préviens ton manager.',
+  access_denied: 'Google n\'a pas voulu. Prends bien ton compte @les-pilotes.fr.'
+};
+
+function loginErrorCode() {
+  return authReturn.get('error_code') || authReturn.get('error');
+}
+
+function showLoginError(message) {
+  const el = document.getElementById('error-msg');
+  el.textContent = message;
+  el.classList.add('show');
+}
+
+// The person stays signed in: the problem is ours, not theirs.
+function showDatabaseDown() {
+  document.body.classList.remove('pending');
+  document.getElementById('main').innerHTML = `
+    <div class="empty-state" role="alert">
+      <div class="empty-state-title">Ça ne répond pas</div>
+      <div class="empty-state-desc">${DATABASE_DOWN}</div>
+      <button class="btn btn-primary" style="margin-top:16px" onclick="location.reload()">Réessayer</button>
+    </div>`;
+}
+
 // Returns { user, profile } or redirects to login
 async function requireAuth(requiredRole = null) {
-  const { data: { session } } = await db.auth.getSession();
+  const { data: { session }, error: sessionError } = await db.auth.getSession();
   if (!session) {
-    window.location.href = 'login.html';
+    if (sessionError?.name === 'AuthRetryableFetchError') { showDatabaseDown(); return null; }
+    const code = loginErrorCode();
+    window.location.href = 'login.html' + (code ? '?error=' + encodeURIComponent(code) : '');
     return null;
   }
 
-  const { data: profile } = await db
+  const { data: profile, error } = await db
     .from('profiles')
     .select('*')
     .eq('id', session.user.id)
-    .single();
+    .maybeSingle();
+
+  if (error) { showDatabaseDown(); return null; }
 
   if (!profile) {
     await db.auth.signOut();
-    window.location.href = 'login.html';
+    window.location.href = 'login.html?error=no_profile';
     return null;
   }
 
@@ -59,21 +93,27 @@ async function requireAuth(requiredRole = null) {
     return null;
   }
 
+  document.body.classList.remove('pending');
   return { user: session.user, profile };
 }
 
 // Redirect logged-in users away from login page
 async function redirectIfAuth() {
+  const code = loginErrorCode();
+  if (code) showLoginError(LOGIN_ERRORS[code] ||
+    `Ça n'a pas marché (${code}). Réessaie, et si ça continue, préviens l'admin.`);
+
   const { data: { session } } = await db.auth.getSession();
   if (!session) return;
 
-  const { data: profile } = await db
+  const { data: profile, error } = await db
     .from('profiles')
     .select('*')
     .eq('id', session.user.id)
-    .single();
+    .maybeSingle();
 
-  if (!profile) return;
+  if (error) { showLoginError(DATABASE_DOWN); return; }
+  if (!profile) { showLoginError(NO_ACCESS); return; }
 
   if (profile.role === 'manager') {
     window.location.href = 'dashboard.html';
@@ -93,7 +133,7 @@ function renderNavUser(user, profile) {
   if (!chip) return;
   const initials = user.email.split('@')[0].slice(0, 2).toUpperCase();
   chip.innerHTML = `
-    <span class="avatar-xs" style="background:var(--accent)">${initials}</span>
-    <span>${user.email}</span>
+    <span class="avatar-xs" style="background:var(--accent)">${esc(initials)}</span>
+    <span class="user-email">${esc(user.email)}</span>
   `;
 }

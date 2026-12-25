@@ -85,13 +85,29 @@ supabase secrets set SUPABASE_SERVICE_ROLE_KEY=eyJ...
 
 ## Publier le site
 
-Rien à faire : l'hébergeur (o2switch) lance `scripts/publish.sh` toutes les 5 minutes. Si `main` a changé, le contenu de `app/` est copié sur le site.
+Rien à faire : l'hébergeur (o2switch) lance `scripts/publish.sh` toutes les 5 minutes. Si la branche `live` a changé, le contenu de `app/` est copié sur le site. GitHub avance `live` jusqu'à `main` seulement si tous les tests passent.
+
+Le même script interroge la base une fois par heure, pour que Supabase ne la mette pas en pause.
 
 - **Installation, une seule fois** : cPanel > Tâches Cron, toutes les 5 minutes :
   `/bin/bash /home/unwm2932/repositories/skill-tracker/scripts/publish.sh`
-- **En cas d'échec** : le site garde la dernière version, et la tâche cron envoie un email après 3 échecs de suite.
+- **En cas d'échec** : le site garde la dernière version, et la tâche cron envoie un email après 3 échecs de suite, puis un par jour.
 - **Historique** : `/home/unwm2932/.skill-tracker-publish/log`
 - **Revenir en arrière** : annuler le changement sur `main` (`git revert`), le site suit.
+
+---
+
+## Tests
+
+Ils tournent sur GitHub à chaque changement. En local (PostgreSQL, Deno et Chrome nécessaires) :
+
+```bash
+bash scripts/test-access.sh   # qui peut voir et modifier quoi
+bash tests/export.sh          # export complet
+bash tests/publish.sh         # publication et pannes
+bash tests/secrets.sh         # aucune clé dans le code
+deno test --allow-all --no-lock tests/   # fonctions, email, pages sur 3 tailles d'écran
+```
 
 ---
 
