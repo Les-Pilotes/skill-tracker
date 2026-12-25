@@ -84,9 +84,9 @@ async function requireAuth(requiredRole = null) {
   }
 
   if (requiredRole && profile.role !== requiredRole) {
-    // Stagiaire trying to access manager page → redirect to their profile
+    // Stagiaire trying to access manager page → redirect to their mission
     if (profile.role === 'stagiaire' && profile.person_id) {
-      window.location.href = `person.html?id=${profile.person_id}`;
+      window.location.href = 'mission.html';
     } else {
       window.location.href = 'dashboard.html';
     }
@@ -118,7 +118,7 @@ async function redirectIfAuth() {
   if (profile.role === 'manager') {
     window.location.href = 'dashboard.html';
   } else if (profile.person_id) {
-    window.location.href = `person.html?id=${profile.person_id}`;
+    window.location.href = 'mission.html';
   }
 }
 

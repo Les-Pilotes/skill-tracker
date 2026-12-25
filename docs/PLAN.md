@@ -1,6 +1,6 @@
 # Phase 2: the plan
 
-**Status:** approved by the owner on 25 December 2026. It replaces the first plan (scores from the person and the manager, then target levels). Step 1 is built and not published. Nothing else is started.
+**Status:** approved by the owner on 25 December 2026. It replaces the first plan (scores from the person and the manager, then target levels). Step 1 is published. Step 2 is built and not published.
 
 **In one sentence:** each intern, apprentice or volunteer always has one real mission that builds one skill, and their manager always knows who needs them.
 
@@ -53,7 +53,7 @@ The look is the one of the prototype page: white, black type, one yellow line. I
 ## Steps
 
 ### Step 1: publish the solid ground
-Already built: clear sign-in errors, safe text, every screen size, tests that block a bad version, the database kept awake.
+Published on 25 December 2026: clear sign-in errors, safe text, every screen size, tests that block a bad version, the database kept awake.
 **Done when:** it is live, and a version that fails a test does not go out.
 
 ### Step 2: the loop, for one real pair
