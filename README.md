@@ -83,15 +83,15 @@ supabase secrets set SUPABASE_SERVICE_ROLE_KEY=eyJ...
 
 ---
 
-## Déployer le frontend (nginx sur VPS)
+## Publier le site
 
-```bash
-# Copier les fichiers dans le dossier nginx
-cp -r app/* /var/www/skill-tracker/
+Rien à faire : l'hébergeur (o2switch) lance `scripts/publish.sh` toutes les 5 minutes. Si `main` a changé, le contenu de `app/` est copié sur le site.
 
-# Config nginx (voir docs/nginx.conf)
-# Activer HTTPS via Certbot
-```
+- **Installation, une seule fois** : cPanel > Tâches Cron, toutes les 5 minutes :
+  `/bin/bash /home/unwm2932/repositories/skill-tracker/scripts/publish.sh`
+- **En cas d'échec** : le site garde la dernière version, et la tâche cron envoie un email après 3 échecs de suite.
+- **Historique** : `/home/unwm2932/.skill-tracker-publish/log`
+- **Revenir en arrière** : annuler le changement sur `main` (`git revert`), le site suit.
 
 ---
 
