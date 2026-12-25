@@ -5,7 +5,7 @@
 ### What went wrong
 
 1. **Hardcoded DB password in source code** — `send_bilan.py` had the Supabase DB password in plaintext. This was in git history. Anyone with repo access had full DB access.
-   - **Action:** Rotated the password. All secrets now come from env vars with explicit validation.
+   - **Action:** All secrets now come from env vars with explicit validation. *Correction, December 2026: the password was only reset during the December rescue.*
 
 2. **Env var name mismatch killed Edge Functions silently** — The code used `SERVICE_ROLE_KEY` but Supabase secrets had `SUPABASE_SERVICE_ROLE_KEY`. The non-null assertion (`!`) masked the `undefined` value, causing auth failures at runtime with no clear error.
    - **Action:** Fixed the name. Added startup-time validation that throws immediately if env vars are missing.
@@ -21,7 +21,7 @@
 
 ### What went well
 
-1. **Supabase RLS was correctly set up from day one** — Row-level security policies were solid. Stagiaires can only see their own data.
+1. **Row-level security existed from day one** — Stagiaires could only see their own data. *Correction, December 2026: the rules on `profiles` were too open. Fixed by migration 003.*
 2. **Clean separation between Edge Functions and Python endpoint** — Each has a clear purpose (Resend vs Gmail).
 3. **Simple stack** — Vanilla HTML/CSS/JS means no build step, no framework churn. Fast to iterate.
 
