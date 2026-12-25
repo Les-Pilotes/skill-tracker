@@ -2,7 +2,13 @@
 // Pilotes Academy — Auto-deploy webhook
 // Called by GitHub on every push to main
 
-$secret = 'e1106812b9db421fd1b74ebdcb73e1994ef2d0fd6f75ddcc794fc05eca074ef8';
+// The secret lives on the server, outside the website and outside this repo.
+// No file or an empty file: every call is refused.
+$secret = trim((string) @file_get_contents('/home/unwm2932/.skill-tracker-deploy-secret'));
+if (strlen($secret) < 32) {
+    http_response_code(503);
+    exit('Not configured');
+}
 
 $signature = $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '';
 $payload   = file_get_contents('php://input');
