@@ -1,6 +1,6 @@
 # Status
 
-Updated: 25 December 2026. No names, evaluations, passwords or keys in this file.
+Updated: 26 December 2026. No names, evaluations, passwords or keys in this file.
 
 **Who it is for:** Les Pilotes managers and the interns, apprentices and civic service volunteers they support, to see progress and talk about it regularly.
 
@@ -61,14 +61,21 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - A failing test really stops a publication.
 - The database stays awake for more than 7 quiet days.
 
-## Phase 2, step 2: the loop, built on 25 December 2026, not published
+## Phase 2, step 2: the loop, published on 26 December 2026
 
 - Three screens: the person's mission, the manager's page for one person, and the CV with LinkedIn text and letter opening.
 - A person can only write their own answer and CV line. The manager decides after the person has answered. One open mission per person. All enforced by the database and tested.
 - What to suggest next is one function, tested case by case.
 - An example CV line is shown but never filled in, so nobody's CV says something they did not do.
 - A person without a mission keeps the page they know. Only the first pair will see a change.
-- **To publish, in this order:** export the database, run `supabase/migrations/004_missions.sql`, check the access rules on the live database, then merge. The new pages do not work without the new tables.
+- Published in this order: export, `supabase/migrations/004_missions.sql`, access checks on the live database, then the pages. The pages do not work without the tables.
+
+### Proven on the live database
+- 46 of 46 access checks, rolled back. Someone without a login is refused on the three new tables.
+- Members, evaluations, scores, skills and profiles are identical to the export made just before.
+
+### Still to check
+- A real manager gives a real mission, and the person answers it.
 
 ## Known limits
 - "I'm stuck" is shown on the manager's page but sends no message yet (step 3).
