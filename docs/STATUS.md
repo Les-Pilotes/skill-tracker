@@ -1,6 +1,6 @@
 # Status
 
-Updated: 25 December 2026. No names, evaluations, passwords or keys in this file.
+Updated: 26 December 2026. No names, evaluations, passwords or keys in this file.
 
 **Who it is for:** Les Pilotes managers and the interns, apprentices and civic service volunteers they support, to see progress and talk about it regularly.
 
@@ -24,7 +24,6 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - How publishing handles failures: failed copies, GitHub down, and a broken `main`.
 
 ### Not proven
-- A brand new change going out through the scheduled task (it republished the current version). The first Phase 2 change will show it.
 - The email sent after 3 failed publishes: the host's notification address may not reach anyone.
 
 ### Left for the owner
@@ -41,7 +40,7 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - The site publishes the `live` branch. GitHub moves it to a version of `main` only when every test passes.
 - Accounts have no password: people sign in with Google, matched by their email address.
 
-## Phase 2, step 1: solid ground, built on 25 December 2026, not published yet
+## Phase 2, step 1: solid ground, published on 25 December 2026
 
 ### Fixed, proven by tests with invented data
 - Sign-in errors are explained. Database down: a clear message, and nobody is signed out.
@@ -52,11 +51,32 @@ Updated: 25 December 2026. No names, evaluations, passwords or keys in this file
 - Text typed by users is always shown as text, in pages and emails.
 - Every page fits a phone, a tablet and a computer. Phones have the menu again.
 
-### To check once published
+### Proven once published
+- The tests passed on `main`, GitHub created the `live` branch, and the host published it by itself. Every file on the live site is identical to the repo.
+- Both server functions were deployed first, and still refuse callers without a login.
+
+### Still to check on the live site
 - The radar shows in a real Gmail inbox.
 - A person whose access was created without a password signs in with Google.
 - A failing test really stops a publication.
 - The database stays awake for more than 7 quiet days.
 
+## Phase 2, step 2: the loop, published on 26 December 2026
+
+- Three screens: the person's mission, the manager's page for one person, and the CV with LinkedIn text and letter opening.
+- A person can only write their own answer and CV line. The manager decides after the person has answered. One open mission per person. All enforced by the database and tested.
+- What to suggest next is one function, tested case by case.
+- An example CV line is shown but never filled in, so nobody's CV says something they did not do.
+- A person without a mission keeps the page they know. Only the first pair will see a change.
+- Published in this order: export, `supabase/migrations/004_missions.sql`, access checks on the live database, then the pages. The pages do not work without the tables.
+
+### Proven on the live database
+- 46 of 46 access checks, rolled back. Someone without a login is refused on the three new tables.
+- Members, evaluations, scores, skills and profiles are identical to the export made just before.
+
+### Still to check
+- A real manager gives a real mission, and the person answers it.
+
 ## Known limits
+- "I'm stuck" is shown on the manager's page but sends no message yet (step 3).
 - Deleting a member who has an account needs an administrator, who deletes the account in Supabase first.

@@ -157,7 +157,8 @@ function renderProfile(person) {
   const managerActions = isManager ? `
     <div class="profile-actions">
       <button class="btn btn-secondary btn-sm" onclick="openModal('skills-modal');loadSkillsModal()">Compétences</button>
-      <a href="evaluation-new.html?person=${currentPersonId}" class="btn btn-primary btn-sm">+ Nouveau bilan</a>
+      <a href="review.html?id=${currentPersonId}" class="btn btn-primary btn-sm">Sa mission</a>
+      <a href="evaluation-new.html?person=${currentPersonId}" class="btn btn-secondary btn-sm">+ Nouveau bilan</a>
       ${latestEval && !latestEval.email_sent_at ? `<button class="btn btn-secondary btn-sm" onclick="openEmailModal('${latestEval.id}')">Envoyer le bilan</button>` : ''}
     </div>` : '';
 

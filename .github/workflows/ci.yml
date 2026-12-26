@@ -28,6 +28,7 @@ jobs:
           - { name: Publishing, run: bash tests/publish.sh }
           - { name: Server functions and email, deno: true, run: deno test --allow-all --no-lock tests/functions.test.ts tests/email.test.ts }
           - { name: Pages on phone tablet and computer, deno: true, run: deno test --allow-all --no-lock tests/pages.test.ts }
+          - { name: Missions on phone tablet and computer, deno: true, run: deno test --allow-all --no-lock tests/loop.test.ts }
           - { name: No secrets in the code, run: bash tests/secrets.sh }
     steps:
       - uses: actions/checkout@v4
